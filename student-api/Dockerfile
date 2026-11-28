@@ -1,25 +1,30 @@
-FROM php:8.4-apache
+# Stage 1: Build dependencies
+FROM composer:2 AS builder
+
+WORKDIR /app
+
+COPY composer.json composer.lock ./
+
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
+# Stage 2: Production runtime
+FROM php:8.3-cli
 
 RUN apt-get update && apt-get install -y \
-    git unzip libpq-dev libonig-dev libzip-dev \
-    && docker-php-ext-install pdo pdo_pgsql mbstring bcmath zip \
-    && a2enmod rewrite \
+    libsqlite3-dev \
+    unzip \
+    && docker-php-ext-install pdo_sqlite \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+WORKDIR /app
 
-WORKDIR /var/www/html
-
+COPY --from=builder /app/vendor ./vendor
 COPY . .
 
-RUN sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/000-default.conf \
-    && sed -ri 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf
+RUN mkdir -p database storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && touch database/database.sqlite \
+    && chmod -R 775 storage bootstrap/cache database
 
-RUN composer install --no-dev --optimize-autoloader --no-interaction
+EXPOSE 8000
 
-RUN chown -R www-data:www-data storage bootstrap/cache \
-    && chmod -R 775 storage bootstrap/cache
-
-EXPOSE 80
-
-CMD ["sh", "-c", "php artisan config:cache && apache2-foreground"]
+CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
