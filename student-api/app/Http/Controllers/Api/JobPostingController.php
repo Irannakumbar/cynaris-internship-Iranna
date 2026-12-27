@@ -89,4 +89,22 @@ class JobPostingController extends Controller
             'missing_skills' => $result['missing_skills'],
         ]);
     }
+
+    /**
+     * Return authenticated user's matches ordered by score (uses idx_job_matches_user_score).
+     */
+    public function myMatches(Request $request): JsonResponse
+    {
+        $matches = JobMatch::query()
+            ->with('jobListing:id,title,company,location,status')
+            ->where('user_id', $request->user()->id)
+            ->orderByDesc('match_score')
+            ->take(50)
+            ->get(['id', 'user_id', 'job_listing_id', 'match_score', 'status', 'created_at']);
+
+        return response()->json([
+            'success' => true,
+            'matches' => $matches,
+        ]);
+    }
 }
