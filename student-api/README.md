@@ -114,7 +114,13 @@ Run the automated tests:
 php artisan test
 ```
 
-**Current test result:** 7 tests passed, 8 assertions.
+**Current test result:** Verified via `php artisan test`.
+
+## W9D1 & W10 — CIA Career Intelligence Mode
+- **7 CIA sub-routes (architecture stubs):** Defined under `/cia/career/*` in `routes/web.php` (`auth` middleware, returning HTTP `501` until implemented).
+- **API Contracts:** [docs/w9d1-api-contracts.md](docs/w9d1-api-contracts.md)
+- **ChromaDB Schema (`cynaris_intern_profiles`):** [docs/chromadb_schema.py](docs/chromadb_schema.py)
+- **Performance & Security Review (W10):** [docs/w10-performance-security-review.md](docs/w10-performance-security-review.md) — adds composite index `idx_job_matches_user_score` and `GET /api/my-matches`.
 
 ## Screenshots
 

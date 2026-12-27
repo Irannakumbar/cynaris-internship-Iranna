@@ -13,3 +13,23 @@ Route::middleware(['auth', 'admin'])
     ->group(function () {
         Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
     });
+
+// W9D1: CIA Career Intelligence Mode — 7 sub-route architecture stubs (no implementation yet).
+Route::middleware('auth')
+    ->prefix('cia/career')
+    ->name('cia.career.')
+    ->group(function () {
+        $stub = fn (string $name) => response()->json([
+            'status' => 'planned',
+            'route' => $name,
+            'message' => 'Architecture stub defined for W9D1; implementation pending.',
+        ], 501);
+
+        Route::get('/profile', fn () => $stub('cia.career.profile'))->name('profile');
+        Route::post('/skills-gap', fn () => $stub('cia.career.skills-gap'))->name('skills-gap');
+        Route::get('/roadmap', fn () => $stub('cia.career.roadmap'))->name('roadmap');
+        Route::post('/resume-review', fn () => $stub('cia.career.resume-review'))->name('resume-review');
+        Route::post('/interview-prep', fn () => $stub('cia.career.interview-prep'))->name('interview-prep');
+        Route::get('/job-recommendations', fn () => $stub('cia.career.job-recommendations'))->name('job-recommendations');
+        Route::get('/progress', fn () => $stub('cia.career.progress'))->name('progress');
+    });
