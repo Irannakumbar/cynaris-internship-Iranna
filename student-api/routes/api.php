@@ -29,6 +29,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Job posting & matching
     Route::post('/jobs', [JobPostingController::class, 'store']);
     Route::post('/jobs/{job}/match', [JobPostingController::class, 'match']);
+    Route::get('/my-matches', [JobPostingController::class, 'myMatches']);
 
     // CIA Career Intelligence endpoint
     Route::get('/cia/insights', [CiaController::class, 'insights']);
