@@ -1,148 +1,165 @@
-# Student Management System
+# CIA Career Intelligence Platform (`student-api`)
 
-A full-stack Student Management System built using Laravel, PHP, SQLite, HTML, CSS and JavaScript. It allows authenticated users to manage student records through a REST API and a simple web interface.
+A Laravel 13 full-stack API and web platform connecting **job seekers**, **employers**, and **administrators** — combining student/course management, job postings, deterministic skill-based job matching, an admin intelligence dashboard, and the W9D1 CIA Career Intelligence architecture contracts.
 
-## Features
+---
 
-- User registration and login
-- Token-based API authentication using Laravel Sanctum
-- Add new students
-- View student records
-- Update student details
-- Delete student records
-- RESTful API endpoints
-- Responsive frontend interface
-- SQLite database
-- PHPUnit feature testing
+## 1. Project Overview
+- **Project Name:** CIA Career Intelligence Platform (`student-api`)
+- **Problem Statement:** Learners and job seekers need a unified platform to track courses, compare their skills against real job requirements, and monitor hiring demand — while administrators need accurate, real-time platform KPIs.
+- **Target Users:** Job Seekers (`seeker`), Employers (`employer`), and Administrators (`admin`).
+- **How It Works:** REST API endpoints secured with Laravel Sanctum serve JSON payloads for authentication, student/course enrolments, job listings, skill matching, and career insights. Administrators access a dedicated Blade dashboard protected by `auth` + `admin` middleware.
 
-## Tech Stack
+---
 
-- **Backend:** PHP, Laravel
-- **Frontend:** HTML, CSS, JavaScript
-- **Database:** SQLite
-- **Authentication:** Laravel Sanctum
-- **API Testing:** Postman
-- **Automated Testing:** PHPUnit
-- **Version Control:** Git and GitHub
+## 2. Features
 
-## Project Structure
+### Implemented Features
+- **Authentication (Sanctum):** Registration, login, and logout issuing Bearer API tokens.
+- **Students, Courses & Enrolments:** Full CRUD API for students and courses, plus many-to-many enrolment management.
+- **Public Job Portal (`GET /api/jobs`):** Unauthenticated read access to active job listings only.
+- **Job Posting (`POST /api/jobs`):** Role-restricted (`employer` / `admin`) creation with strict validation.
+- **Job Matching (`POST /api/jobs/{job}/match` & `GET /api/my-matches`):** Normalized skill-overlap scoring (`0–100%`), saved uniquely per `(user_id, job_listing_id)` and queried using the composite index `idx_job_matches_user_score`.
+- **CIA Insights (`GET /api/cia/insights`):** Authenticated summary of active jobs, user matches, and top demanded skills.
+- **Admin Dashboard (`GET /admin/dashboard`):** Admin-only responsive Blade dashboard displaying total seekers, total jobs (with `active` / `inactive` / `expired` breakdown), unique matches, and normalized Top 10 Demanded Skills.
 
-```text
-student-api/
-├── app/
-├── database/
-├── routes/
-├── tests/
-├── public/
-│   └── frontend/
-│       ├── index.html
-│       └── script.js
-├── frontend/
-│   ├── index.html
-│   └── script.js
-├── .env.example
-└── README.md
+### Planned Features (Architecture Stubs Only)
+- **7 CIA Career Mode Sub-Routes (`/cia/career/*`):** Auth-protected stubs returning HTTP `501 Not Implemented` until implemented in upcoming sprints. See [docs/w9d1-api-contracts.md](./docs/w9d1-api-contracts.md) and [docs/chromadb_schema.py](./docs/chromadb_schema.py).
+
+---
+
+## 3. Technology Stack
+
+| Layer | Technology |
+| --- | --- |
+| Backend Framework | Laravel `^13.17` |
+| Programming Language | PHP `^8.3` (tested on `8.5.12`) |
+| Frontend | Blade Templates, HTML5, CSS3, JavaScript, Vite `^8.0`, Tailwind CSS `^4.0` |
+| Database | SQLite (default local/testing); compatible with PostgreSQL/MySQL |
+| Authentication | Laravel Sanctum `^4.0` (Bearer Tokens) + Web Session Auth |
+| Testing | PHPUnit `^12.5` (`RefreshDatabase`, SQLite `:memory:`) |
+| Deployment Targets | Docker (`Dockerfile`), Railway (`railway.json`), Render (`render.yaml`) |
+
+---
+
+## 4. System Architecture
+
+```mermaid
+flowchart LR
+    Client["Browser / API Client"] --> Routes["routes/web.php & routes/api.php"]
+    Routes --> Middleware["Sanctum Auth / EnsureAdmin"]
+    Middleware --> Controllers["API & Admin Controllers"]
+    Controllers --> Services["JobMatchingService"]
+    Controllers --> Models["Eloquent Models"]
+    Services --> Models
+    Models --> DB[("SQLite / PostgreSQL Database")]
 ```
 
-## Installation and Setup
+---
 
-1. Clone the repository:
+## 5. Entity Relationship Diagram
 
-```bash
-git clone https://github.com/Irannakumbar/cynaris-internship-Iranna.git
+```mermaid
+erDiagram
+    users ||--o{ job_listings : posts
+    users ||--o{ job_matches : receives
+    job_listings ||--o{ job_matches : matched_in
+    students ||--o{ course_student : enrolled
+    courses ||--o{ course_student : contains
+
+    users {
+        bigint id PK
+        string name
+        string email UK
+        string role
+        string password
+    }
+    job_listings {
+        bigint id PK
+        bigint employer_id FK
+        string title
+        string company
+        json required_skills
+        string status
+        timestamp expires_at
+    }
+    job_matches {
+        bigint id PK
+        bigint user_id FK
+        bigint job_listing_id FK
+        decimal match_score
+        string status
+    }
+    students {
+        bigint id PK
+        string name
+        string email
+    }
+    courses {
+        bigint id PK
+        string title
+    }
+    course_student {
+        bigint id PK
+        bigint student_id FK
+        bigint course_id FK
+    }
 ```
 
-2. Open the project:
+---
 
-```bash
-cd cynaris-internship-Iranna/student-api
-```
+## 6. Local Installation and Setup
 
-3. Install dependencies:
+1. **Prerequisites:** PHP `8.3+`, Composer `2+`, Node.js `18+` & npm, SQLite extension enabled.
+2. **Clone & enter project:**
+   ```bash
+   git clone https://github.com/Irannakumbar/cynaris-internship-Iranna.git
+   cd cynaris-internship-Iranna/student-api
+   ```
+3. **Install dependencies:**
+   ```bash
+   composer install
+   npm install
+   ```
+4. **Configure environment:**
+   ```bash
+   copy .env.example .env    # Windows (use cp on Linux/macOS)
+   php artisan key:generate
+   ```
+5. **Create SQLite DB & run migrations:**
+   ```bash
+   php -r "file_exists('database/database.sqlite') || touch('database/database.sqlite');"
+   php artisan migrate
+   ```
+6. **Build frontend assets & run server:**
+   ```bash
+   npm run build
+   php artisan serve
+   ```
+7. Open `http://127.0.0.1:8000` (or `http://127.0.0.1:8000/admin/dashboard` as an admin user).
 
-```bash
-composer install
-```
+---
 
-4. Configure your environment:
+## 7. Environment Variables
+See [.env.example](./.env.example) for every variable (`APP_*`, `DB_*`, `SESSION_*`, `QUEUE_CONNECTION`, `CACHE_STORE`, `MAIL_*`, `VITE_APP_NAME`). **Never commit `.env` or real secrets.**
 
-```bash
-copy .env.example .env
-php artisan key:generate
-```
+---
 
-5. Configure SQLite in your `.env` file and ensure the database file exists.
-
-6. Run migrations:
-
-```bash
-php artisan migrate
-```
-
-7. Start the Laravel server:
-
-```bash
-php artisan serve
-```
-
-8. Open the frontend:
-
-```text
-http://127.0.0.1:8000/frontend/index.html
-```
-
-## API Endpoints
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/register` | Register a user |
-| POST | `/api/login` | Login |
-| POST | `/api/logout` | Logout |
-| GET | `/api/students` | Get all students |
-| POST | `/api/students` | Add a student |
-| GET | `/api/students/{id}` | Get a student |
-| PUT | `/api/students/{id}` | Update a student |
-| DELETE | `/api/students/{id}` | Delete a student |
-
-Student endpoints require authentication.
-
-## Testing
-
-Run the automated tests:
-
+## 8. Running Tests
 ```bash
 php artisan test
 ```
+Verified test suites:
+- `tests/Feature/IntegrationFeatureTest.php` — 10 W9 integration tests
+- `tests/Feature/W9d1W10ReviewTest.php` — 7 CIA stub routes, DB indexes, `/api/my-matches` `< 100ms`
+- `tests/Feature/AdminDashboardTest.php` — RBAC (`401`/`403`/`200`), real metrics, skill deduplication
+- `tests/Feature/StudentApiTest.php` & `ExampleTest.php`
 
-**Current test result:** Verified via `php artisan test`.
+---
 
-## W9D1 & W10 — CIA Career Intelligence Mode
-- **7 CIA sub-routes (architecture stubs):** Defined under `/cia/career/*` in `routes/web.php` (`auth` middleware, returning HTTP `501` until implemented).
-- **API Contracts:** [docs/w9d1-api-contracts.md](docs/w9d1-api-contracts.md)
-- **ChromaDB Schema (`cynaris_intern_profiles`):** [docs/chromadb_schema.py](docs/chromadb_schema.py)
-- **Performance & Security Review (W10):** [docs/w10-performance-security-review.md](docs/w10-performance-security-review.md) — adds composite index `idx_job_matches_user_score` and `GET /api/my-matches`.
-
-## Screenshots
-
-Add screenshots of the following:
-
-- Student Management frontend
-- Student list
-- Add student operation
-- Update student operation
-- Delete student operation
-- Successful PHPUnit test results
-
-## Live Demo
-
-Not deployed yet.
-
-## Developer
-
-**Iranna Kumbar**
-
-GitHub: https://github.com/Irannakumbar
-
-## License
-
-This project was developed as part of an internship capstone project.
+## 9. Documentation & Deployment Guides
+- **Complete API Reference:** [API.md](./API.md)
+- **W9D1 CIA Career Contracts:** [docs/w9d1-api-contracts.md](./docs/w9d1-api-contracts.md)
+- **W10 Performance & Security Review:** [docs/w10-performance-security-review.md](./docs/w10-performance-security-review.md)
+- **Railway Deployment Guide:** [RAILWAY_DEPLOY.md](./RAILWAY_DEPLOY.md) ([railway.json](./railway.json))
+- **Render Deployment Guide:** [RENDER_DEPLOY.md](./RENDER_DEPLOY.md) ([render.yaml](./render.yaml))
