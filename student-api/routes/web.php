@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\Api\CiaController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -32,4 +33,13 @@ Route::middleware('auth')
         Route::post('/interview-prep', fn () => $stub('cia.career.interview-prep'))->name('interview-prep');
         Route::get('/job-recommendations', fn () => $stub('cia.career.job-recommendations'))->name('job-recommendations');
         Route::get('/progress', fn () => $stub('cia.career.progress'))->name('progress');
+    });
+
+// W9D2 Module 1: Skill Gap Analysis endpoint + Chart.js radar UI tab.
+Route::middleware('auth')
+    ->prefix('candidate/cia/career')
+    ->name('candidate.cia.career.')
+    ->group(function () {
+        Route::get('/', [CiaController::class, 'careerTab'])->name('index');
+        Route::post('/skill-gap', [CiaController::class, 'skillGap'])->name('skill-gap');
     });
