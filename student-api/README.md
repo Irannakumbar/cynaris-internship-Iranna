@@ -163,3 +163,8 @@ Verified test suites:
 - **W10 Performance & Security Review:** [docs/w10-performance-security-review.md](./docs/w10-performance-security-review.md)
 - **Railway Deployment Guide:** [RAILWAY_DEPLOY.md](./RAILWAY_DEPLOY.md) ([railway.json](./railway.json))
 - **Render Deployment Guide:** [RENDER_DEPLOY.md](./RENDER_DEPLOY.md) ([render.yaml](./render.yaml))
+
+## W9D2 — Skill Gap Analysis (Module 1)
+- **Routes:** `POST /candidate/cia/career/skill-gap` & `GET /candidate/cia/career` (`auth` middleware).
+- **Pipeline:** `SkillGapService` queries real DB courses/job matches (`average_score`, `skills[]`), prompts Groq for `{gaps[], score, priority_learning[]}`, and falls back cleanly to rule-based analysis when unconfigured/offline.
+- **UI:** Responsive Plum & Mauve **Chart.js radar chart** in `resources/views/cia/career.blade.php`.

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>CIA Career — Skill Gap Analysis</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --plum: #5b2c6f;
+            --plum-dark: #4a235a;
+            --mauve: #7d3c98;
+            --mauve-soft: #f5eef8;
+            --border: #d2b4de;
+            --ink: #2c1e34;
+            --muted: #6c5b74;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #faf5fc;
+            color: var(--ink);
+        }
+        .wrap {
+            max-width: 1080px;
+            margin: 1.5rem auto;
+            padding: 0 1rem 2rem;
+        }
+        .card {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-top: 4px solid var(--plum);
+            border-radius: 0.75rem;
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 2px 10px rgba(91, 44, 111, 0.08);
+        }
+        h1, h2 { margin: 0 0 0.5rem; color: var(--plum-dark); }
+        .grid {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 1rem;
+        }
+        .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+        input {
+            padding: 0.5rem 0.7rem;
+            border: 1px solid var(--border);
+            border-radius: 0.45rem;
+            font: inherit;
+            min-width: 240px;
+        }
+        button {
+            background: var(--plum);
+            color: #fff;
+            border: none;
+            border-radius: 0.45rem;
+            padding: 0.55rem 1.05rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:hover { background: var(--plum-dark); }
+        .badge {
+            display: inline-block;
+            background: var(--mauve-soft);
+            border: 1px solid var(--border);
+            color: var(--plum-dark);
+            border-radius: 999px;
+            padding: 0.2rem 0.65rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .score {
+            font-size: 2.1rem;
+            font-weight: 700;
+            color: var(--plum);
+        }
+        .radar-box { position: relative; height: 340px; }
+        ul { padding-left: 1.2rem; margin: 0.5rem 0 0; }
+        li { margin-bottom: 0.4rem; }
+        @media (max-width: 820px) {
+            .grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="card">
+        <div class="row" style="justify-content: space-between;">
+            <div>
+                <h1>CIA Career Intelligence — Skill Gap Analysis</h1>
+                <div style="color: var(--muted); font-size: 0.9rem;">
+                    Compares your real Moodle/Laravel learning progress against target role requirements.
+                </div>
+            </div>
+            <span class="badge" id="providerBadge">Provider: {{ $analysis['provider'] }}</span>
+        </div>
+
+        <form id="skillGapForm" class="row" style="margin-top: 1rem;">
+            <input type="text" id="targetRoleInput" value="{{ $target_role }}" placeholder="Target role (e.g. Full Stack Developer)" required>
+            <button type="submit" id="analyzeBtn">Analyze Skill Gaps</button>
+        </form>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h2>Skill Readiness Radar Chart</h2>
+            <div class="radar-box">
+                <canvas id="skillRadarChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Readiness Score</h2>
+            <div class="score" id="scoreValue">{{ $analysis['score'] }}%</div>
+
+            <h2 style="margin-top: 1rem;">Identified Gaps</h2>
+            <div class="row" id="gapsList">
+                @forelse($analysis['gaps'] as $gap)
+                    <span class="badge">{{ $gap }}</span>
+                @empty
+                    <span style="color: var(--muted);">No major skill gaps detected.</span>
+                @endforelse
+            </div>
+
+            <h2 style="margin-top: 1rem;">Priority Learning Plan</h2>
+            <ul id="priorityList">
+                @foreach($analysis['priority_learning'] as $item)
+                    <li>{{ $item }}</li>
+                @endforeach
+            </ul>
+        </div>
+    </div>
+</div>
+
+<script>
+    const initialRadar = @json($analysis['radar']);
+    const ctx = document.getElementById('skillRadarChart').getContext('2d');
+    let radarChart = new Chart(ctx, {
+        type: 'radar',
+        data: {
+            labels: initialRadar.labels,
+            datasets: [
+                {
+                    label: 'Your Current Level',
+                    data: initialRadar.current,
+                    backgroundColor: 'rgba(125, 60, 152, 0.25)',
+                    borderColor: '#5b2c6f',
+                    borderWidth: 2
+                },
+                {
+                    label: 'Target Role Level',
+                    data: initialRadar.target,
+                    backgroundColor: 'rgba(179, 136, 235, 0.15)',
+                    borderColor: '#b388eb',
+                    borderDash: [5, 5],
+                    borderWidth: 2
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { r: { beginAtZero: true, max: 100 } }
+        }
+    });
+
+    document.getElementById('skillGapForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const role = document.getElementById('targetRoleInput').value.trim();
+        const btn = document.getElementById('analyzeBtn');
+        btn.disabled = true;
+
+        try {
+            const res = await fetch('/candidate/cia/career/skill-gap', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({ target_role: role })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) return;
+
+            document.getElementById('scoreValue').textContent = data.score + '%';
+            document.getElementById('providerBadge').textContent = 'Provider: ' + data.provider;
+
+            const gapsEl = document.getElementById('gapsList');
+            gapsEl.innerHTML = '';
+            (data.gaps || []).forEach(g => {
+                const span = document.createElement('span');
+                span.className = 'badge';
+                span.textContent = g;
+                gapsEl.appendChild(span);
+            });
+
+            const priEl = document.getElementById('priorityList');
+            priEl.innerHTML = '';
+            (data.priority_learning || []).forEach(p => {
+                const li = document.createElement('li');
+                li.textContent = p;
+                priEl.appendChild(li);
+            });
+
+            radarChart.data.labels = data.radar.labels;
+            radarChart.data.datasets[0].data = data.radar.current;
+            radarChart.data.datasets[1].data = data.radar.target;
+            radarChart.update();
+        } finally {
+            btn.disabled = false;
+        }
+    });
+</script>
+</body>
+</html>
