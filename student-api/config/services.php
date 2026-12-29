@@ -41,4 +41,10 @@ return [
         'url' => env('GROQ_API_URL', 'https://api.groq.com/openai/v1/chat/completions'),
     ],
 
+    'crewai' => [
+        'url' => rtrim((string) env('CREWAI_SERVICE_URL', 'http://127.0.0.1:8010'), '/'),
+        'api_key' => env('CREWAI_SERVICE_API_KEY', ''),
+        'timeout' => (int) env('CREWAI_TIMEOUT_SECONDS', 45),
+    ],
+
 ];
