@@ -168,3 +168,8 @@ Verified test suites:
 - **Routes:** `POST /candidate/cia/career/skill-gap` & `GET /candidate/cia/career` (`auth` middleware).
 - **Pipeline:** `SkillGapService` queries real DB courses/job matches (`average_score`, `skills[]`), prompts Groq for `{gaps[], score, priority_learning[]}`, and falls back cleanly to rule-based analysis when unconfigured/offline.
 - **UI:** Responsive Plum & Mauve **Chart.js radar chart** in `resources/views/cia/career.blade.php`.
+
+## W9D3 — Career Recommendation Engine (CrewAI)
+- **Python Microservice:** `../crewai-service/` (FastAPI + CrewAI `CareerAdvisorAgent` + Pydantic strict 3-item schema + `X-Service-Key` auth).
+- **Laravel Integration:** `cia_search_logs` migration, `CiaSearchLog` model, `CareerRecommendationService`, and `POST /candidate/cia/career/recommendations`.
+- **UI:** 3 expandable CrewAI recommendation cards added inside `resources/views/cia/career.blade.php`.
