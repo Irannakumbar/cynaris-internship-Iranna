@@ -132,6 +132,20 @@
             </ul>
         </div>
     </div>
+
+    <div class="card" id="careerRecommendationsPanel">
+        <div class="row" style="justify-content: space-between; margin-bottom: 0.75rem;">
+            <div>
+                <h2 style="margin: 0;">Career Recommendations (CrewAI)</h2>
+                <div style="color: var(--muted); font-size: 0.88rem;">
+                    Generates 3 realistic entry-level career paths from your profile and skill gaps.
+                </div>
+            </div>
+            <button type="button" id="generateRecsBtn">Get 3 Career Recommendations</button>
+        </div>
+        <div id="recsStatus" style="color: var(--muted); font-size: 0.9rem; margin-bottom: 0.6rem;"></div>
+        <div id="recsGrid" class="grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));"></div>
+    </div>
 </div>
 
 <script>
@@ -209,6 +223,88 @@
             radarChart.data.datasets[0].data = data.radar.current;
             radarChart.data.datasets[1].data = data.radar.target;
             radarChart.update();
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    document.getElementById('generateRecsBtn').addEventListener('click', async () => {
+        const btn = document.getElementById('generateRecsBtn');
+        const statusEl = document.getElementById('recsStatus');
+        const gridEl = document.getElementById('recsGrid');
+        btn.disabled = true;
+        statusEl.textContent = 'Running CrewAI Career Advisor...';
+        gridEl.innerHTML = '';
+
+        try {
+            const res = await fetch('/candidate/cia/career/recommendations', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({
+                    education: 'MCA',
+                    experience_years: 0,
+                    skills: initialRadar.labels.map((name, i) => ({ name, proficiency: initialRadar.current[i] >= 80 ? 7 : 4 })),
+                    career_goals: document.getElementById('targetRoleInput').value.trim()
+                })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                statusEl.textContent = data.error || 'Could not generate career recommendations right now. Please retry.';
+                return;
+            }
+
+            statusEl.textContent = 'Generated 3 personalized recommendations via ' + (data.provider || 'crewai') + '.';
+            (data.recommendations || []).forEach((rec) => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.style.marginBottom = '0';
+
+                const title = document.createElement('h2');
+                title.textContent = rec.title + ' (' + rec.suitability_score + '%)';
+                card.appendChild(title);
+
+                const desc = document.createElement('p');
+                desc.style.fontSize = '0.9rem';
+                desc.textContent = rec.description || '';
+                card.appendChild(desc);
+
+                const timeline = document.createElement('div');
+                timeline.className = 'badge';
+                timeline.textContent = 'Timeline: ' + (rec.estimated_timeline || 'N/A');
+                card.appendChild(timeline);
+
+                const details = document.createElement('details');
+                details.style.marginTop = '0.65rem';
+                const summary = document.createElement('summary');
+                summary.textContent = 'View Details & Roadmap';
+                summary.style.cursor = 'pointer';
+                summary.style.fontWeight = '600';
+                details.appendChild(summary);
+
+                const why = document.createElement('p');
+                why.style.fontSize = '0.86rem';
+                why.textContent = 'Why match: ' + (rec.why_match || '');
+                details.appendChild(why);
+
+                const missing = document.createElement('p');
+                missing.style.fontSize = '0.86rem';
+                missing.textContent = 'Missing skills: ' + ((rec.missing_skills || []).join(', ') || 'None');
+                details.appendChild(missing);
+
+                const steps = document.createElement('p');
+                steps.style.fontSize = '0.86rem';
+                steps.textContent = 'Next steps: ' + ((rec.next_steps || []).join(' • ') || 'Continue practicing');
+                details.appendChild(steps);
+
+                card.appendChild(details);
+                gridEl.appendChild(card);
+            });
+        } catch (err) {
+            statusEl.textContent = 'Career recommendation service is temporarily unavailable. Click to retry.';
         } finally {
             btn.disabled = false;
         }

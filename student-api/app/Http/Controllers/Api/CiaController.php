@@ -6,6 +6,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Controller;
 use App\Models\JobListing;
 use App\Models\JobMatch;
+use App\Services\CareerRecommendationService;
 use App\Services\SkillGapService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,6 +72,40 @@ class CiaController extends Controller
         return view('cia.career', [
             'analysis' => $analysis,
             'target_role' => $targetRole,
+        ]);
+    }
+
+    /**
+     * W9D3 Module 2: Generate exactly 3 CrewAI career recommendations and log to cia_search_logs.
+     */
+    public function recommendations(Request $request, CareerRecommendationService $service): JsonResponse
+    {
+        $validated = $request->validate([
+            'education' => 'nullable|string|max:200',
+            'experience_years' => 'nullable|numeric|min:0|max:50',
+            'skills' => 'nullable|array|max:40',
+            'projects' => 'nullable|array|max:15',
+            'interests' => 'nullable|array|max:15',
+            'career_goals' => 'nullable|string|max:500',
+            'skill_gaps' => 'nullable|array|max:25',
+        ]);
+
+        $result = $service->recommend($request->user(), $validated);
+
+        if (!$result['success']) {
+            return response()->json([
+                'success' => false,
+                'error' => $result['error'],
+                'log_id' => $result['log_id'],
+            ], $result['status_code']);
+        }
+
+        return response()->json([
+            'success' => true,
+            'provider' => $result['provider'],
+            'model' => $result['model'],
+            'recommendations' => $result['recommendations'],
+            'log_id' => $result['log_id'],
         ]);
     }
 }

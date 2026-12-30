@@ -42,4 +42,5 @@ Route::middleware('auth')
     ->group(function () {
         Route::get('/', [CiaController::class, 'careerTab'])->name('index');
         Route::post('/skill-gap', [CiaController::class, 'skillGap'])->name('skill-gap');
+        Route::post('/recommendations', [CiaController::class, 'recommendations'])->name('recommendations');
     });
