@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Api\CiaController;
+use App\Http\Controllers\Api\InternshipController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -43,4 +44,5 @@ Route::middleware('auth')
         Route::get('/', [CiaController::class, 'careerTab'])->name('index');
         Route::post('/skill-gap', [CiaController::class, 'skillGap'])->name('skill-gap');
         Route::post('/recommendations', [CiaController::class, 'recommendations'])->name('recommendations');
+        Route::post('/internships/match', [InternshipController::class, 'match'])->name('internships.match');
     });
