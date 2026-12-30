@@ -2,9 +2,13 @@ from fastapi import Depends, FastAPI, Header, HTTPException, status
 
 from app.config.settings import settings
 from app.schemas.career_schema import CandidateProfileRequest, CareerRecommendationResponse
+from app.schemas.internship_schema import CandidateMatchRequest, InternshipMatchResponse
+from app.services.internship_matcher import match_internships
+from app.services.internship_store import InternshipVectorStore
 from app.services.recommendation_service import generate_career_recommendations
 
-app = FastAPI(title="Cynaris CrewAI Career Recommendation Service", version="1.0.0")
+app = FastAPI(title="Cynaris CrewAI Career Recommendation Service", version="1.1.0")
+vector_store = InternshipVectorStore()
 
 
 def verify_service_key(x_service_key: str = Header(default="")) -> None:
@@ -43,3 +47,53 @@ def recommendations(profile: CandidateProfileRequest) -> CareerRecommendationRes
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="CrewAI career recommendation execution failed.",
         )
+
+
+@app.get("/internships/health")
+def internships_health() -> dict:
+    try:
+        return vector_store.health()
+    except Exception:
+        raise HTTPException(status_code=503, detail="ChromaDB vector store is unavailable.")
+
+
+@app.post("/internships/seed", dependencies=[Depends(verify_service_key)])
+def internships_seed() -> dict:
+    try:
+        result = vector_store.seed_roles()
+        return {"success": True, **result}
+    except Exception:
+        raise HTTPException(status_code=500, detail="Failed to seed internship roles into ChromaDB.")
+
+
+@app.get("/internships/roles")
+def internships_list_roles() -> dict:
+    try:
+        roles = vector_store.list_roles()
+        return {"success": True, "count": len(roles), "roles": [r.model_dump() for r in roles]}
+    except Exception:
+        raise HTTPException(status_code=503, detail="ChromaDB vector store is unavailable.")
+
+
+@app.get("/internships/roles/{role_id}")
+def internships_get_role(role_id: str) -> dict:
+    role = vector_store.get_role(role_id)
+    if not role:
+        raise HTTPException(status_code=404, detail=f"Role '{role_id}' not found.")
+    return {"success": True, "role": role.model_dump()}
+
+
+@app.post(
+    "/internships/match",
+    response_model=InternshipMatchResponse,
+    dependencies=[Depends(verify_service_key)],
+)
+def internships_match(profile: CandidateMatchRequest) -> InternshipMatchResponse:
+    try:
+        return match_internships(profile, vector_store, top_k=5)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception:
+        raise HTTPException(status_code=502, detail="ChromaDB internship matching failed.")

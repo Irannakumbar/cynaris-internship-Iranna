@@ -7,13 +7,17 @@ use App\Http\Controllers\Api\CourseController;
 use App\Http\Controllers\Api\EnrollmentController;
 use App\Http\Controllers\Api\JobPostingController;
 use App\Http\Controllers\Api\CiaController;
+use App\Http\Controllers\Api\InternshipController;
 
 // Public authentication routes
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 
-// Public job portal (no authentication required)
+// Public job portal & ChromaDB internship catalog/health
 Route::get('/jobs', [JobPostingController::class, 'index']);
+Route::get('/internships/health', [InternshipController::class, 'health']);
+Route::get('/internships/roles', [InternshipController::class, 'roles']);
+Route::get('/internships/roles/{role_id}', [InternshipController::class, 'show']);
 
 // Protected routes
 Route::middleware('auth:sanctum')->group(function () {
@@ -33,5 +37,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // CIA Career Intelligence endpoint
     Route::get('/cia/insights', [CiaController::class, 'insights']);
+
+    // W9D4 ChromaDB Internship Matching
+    Route::post('/internships/match', [InternshipController::class, 'match']);
+    Route::post('/internships/seed', [InternshipController::class, 'seed']);
 
 });
