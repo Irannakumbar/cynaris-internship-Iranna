@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Api\CiaController;
 use App\Http\Controllers\Api\InternshipController;
+use App\Http\Controllers\Api\LearningPathController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -45,4 +46,9 @@ Route::middleware('auth')
         Route::post('/skill-gap', [CiaController::class, 'skillGap'])->name('skill-gap');
         Route::post('/recommendations', [CiaController::class, 'recommendations'])->name('recommendations');
         Route::post('/internships/match', [InternshipController::class, 'match'])->name('internships.match');
+        Route::post('/learning-path/generate', [LearningPathController::class, 'generate'])->name('learning-path.generate');
+        Route::get('/learning-path/{id}', [LearningPathController::class, 'show'])->whereNumber('id')->name('learning-path.show');
+        Route::get('/learning-path/{id}/gaps', [LearningPathController::class, 'gaps'])->whereNumber('id')->name('learning-path.gaps');
+        Route::get('/learning-path/{id}/progress', [LearningPathController::class, 'progress'])->whereNumber('id')->name('learning-path.progress');
+        Route::patch('/learning-path/{id}/progress', [LearningPathController::class, 'updateProgress'])->whereNumber('id')->name('learning-path.progress.update');
     });

@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\EnrollmentController;
 use App\Http\Controllers\Api\JobPostingController;
 use App\Http\Controllers\Api\CiaController;
 use App\Http\Controllers\Api\InternshipController;
+use App\Http\Controllers\Api\LearningPathController;
 
 // Public authentication routes
 Route::post('/register', [AuthController::class, 'register']);
@@ -41,5 +42,12 @@ Route::middleware('auth:sanctum')->group(function () {
     // W9D4 ChromaDB Internship Matching
     Route::post('/internships/match', [InternshipController::class, 'match']);
     Route::post('/internships/seed', [InternshipController::class, 'seed']);
+
+    // W9D5 LangGraph 8-Week Learning Path Generator
+    Route::post('/cia/career/learning-path/generate', [LearningPathController::class, 'generate']);
+    Route::get('/cia/career/learning-path/{id}', [LearningPathController::class, 'show'])->whereNumber('id');
+    Route::get('/cia/career/learning-path/{id}/gaps', [LearningPathController::class, 'gaps'])->whereNumber('id');
+    Route::get('/cia/career/learning-path/{id}/progress', [LearningPathController::class, 'progress'])->whereNumber('id');
+    Route::patch('/cia/career/learning-path/{id}/progress', [LearningPathController::class, 'updateProgress'])->whereNumber('id');
 
 });
