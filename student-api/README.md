@@ -173,3 +173,11 @@ Verified test suites:
 - **Python Microservice:** `../crewai-service/` (FastAPI + CrewAI `CareerAdvisorAgent` + Pydantic strict 3-item schema + `X-Service-Key` auth).
 - **Laravel Integration:** `cia_search_logs` migration, `CiaSearchLog` model, `CareerRecommendationService`, and `POST /candidate/cia/career/recommendations`.
 - **UI:** 3 expandable CrewAI recommendation cards added inside `resources/views/cia/career.blade.php`.
+
+## W9D4 — Internship Matching Using ChromaDB Vector Search (Module 3)
+Flow:
+`Candidate Profile -> Validation -> Skill Normalization -> Embedding Generation -> ChromaDB Vector Search (cia_internship_roles) -> Cosine Similarity -> Weighted Matching Engine -> Skill Gap Analysis -> Top 5 Internship Recommendations -> CIA Career Mode UI`
+
+- **20 Seed Roles:** `../crewai-service/data/internship_roles.json` (`ROLE001`–`ROLE020`, clearly marked sample demo companies).
+- **Endpoints:** `POST /api/internships/match` (auth), `GET /api/internships/roles`, `GET /api/internships/roles/{role_id}`, `POST /api/internships/seed` (admin), `GET /api/internships/health`.
+- **UI:** Ranked Top-5 cards with match progress bars, skill gaps, and learning paths in `resources/views/cia/career.blade.php`.

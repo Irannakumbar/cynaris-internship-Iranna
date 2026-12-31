@@ -146,6 +146,20 @@
         <div id="recsStatus" style="color: var(--muted); font-size: 0.9rem; margin-bottom: 0.6rem;"></div>
         <div id="recsGrid" class="grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));"></div>
     </div>
+
+    <div class="card" id="internshipMatchPanel">
+        <div class="row" style="justify-content: space-between; margin-bottom: 0.75rem;">
+            <div>
+                <h2 style="margin: 0;">Internship Matching (ChromaDB Vector Search)</h2>
+                <div style="color: var(--muted); font-size: 0.88rem;">
+                    Top 5 semantically matched internships ranked by weighted compatibility and skill gaps.
+                </div>
+            </div>
+            <button type="button" id="findInternshipsBtn">Find My Internship</button>
+        </div>
+        <div id="internshipStatus" style="color: var(--muted); font-size: 0.9rem; margin-bottom: 0.6rem;"></div>
+        <div id="internshipGrid" class="grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));"></div>
+    </div>
 </div>
 
 <script>
@@ -305,6 +319,103 @@
             });
         } catch (err) {
             statusEl.textContent = 'Career recommendation service is temporarily unavailable. Click to retry.';
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    document.getElementById('findInternshipsBtn').addEventListener('click', async () => {
+        const btn = document.getElementById('findInternshipsBtn');
+        const statusEl = document.getElementById('internshipStatus');
+        const gridEl = document.getElementById('internshipGrid');
+        btn.disabled = true;
+        statusEl.textContent = 'Searching ChromaDB vector index for your top 5 internship matches...';
+        gridEl.innerHTML = '';
+
+        try {
+            const res = await fetch('/candidate/cia/career/internships/match', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({
+                    skills: initialRadar.labels,
+                    education: 'MCA',
+                    experience: 'Fresher',
+                    preferred_roles: [document.getElementById('targetRoleInput').value.trim()]
+                })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                statusEl.textContent = data.error || 'ChromaDB internship matching is currently unavailable.';
+                return;
+            }
+
+            const matches = data.matches || [];
+            if (matches.length === 0) {
+                statusEl.textContent = 'No matching internship roles found yet. Seed the ChromaDB collection first.';
+                return;
+            }
+
+            statusEl.textContent = 'Showing top ' + matches.length + ' matches from ' + (data.total_roles_searched || matches.length) + ' indexed roles.';
+            matches.forEach((m) => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.style.marginBottom = '0';
+
+                const heading = document.createElement('h2');
+                heading.textContent = '#' + m.rank + ' ' + m.role;
+                card.appendChild(heading);
+
+                const meta = document.createElement('div');
+                meta.style.cssText = 'color: var(--muted); font-size: 0.85rem; margin-bottom: 0.5rem;';
+                meta.textContent = m.company + ' • ' + m.work_mode + ' • ' + m.location + ' • ' + m.duration;
+                card.appendChild(meta);
+
+                const barWrap = document.createElement('div');
+                barWrap.style.cssText = 'background: #efe5f6; border-radius: 999px; height: 10px; overflow: hidden; margin-bottom: 0.35rem;';
+                const barFill = document.createElement('div');
+                barFill.style.cssText = 'background: #5b2c6f; height: 100%; width: ' + Math.min(100, Math.max(0, m.match_percentage)) + '%;';
+                barWrap.appendChild(barFill);
+                card.appendChild(barWrap);
+
+                const pct = document.createElement('div');
+                pct.className = 'badge';
+                pct.textContent = m.match_percentage + '% Match (Semantic: ' + m.semantic_similarity + '%) • ' + m.eligibility_status;
+                card.appendChild(pct);
+
+                const matched = document.createElement('p');
+                matched.style.fontSize = '0.84rem';
+                matched.textContent = 'Matching: ' + ((m.matching_skills || []).join(', ') || 'None');
+                card.appendChild(matched);
+
+                const missReq = document.createElement('p');
+                missReq.style.fontSize = '0.84rem';
+                missReq.textContent = 'Missing required: ' + ((m.missing_required_skills || []).join(', ') || 'None');
+                card.appendChild(missReq);
+
+                const missPref = document.createElement('p');
+                missPref.style.fontSize = '0.84rem';
+                missPref.textContent = 'Missing preferred: ' + ((m.missing_preferred_skills || []).join(', ') || 'None');
+                card.appendChild(missPref);
+
+                const details = document.createElement('details');
+                const sum = document.createElement('summary');
+                sum.textContent = 'Role Details & Learning Path';
+                sum.style.cssText = 'cursor: pointer; font-weight: 600;';
+                details.appendChild(sum);
+                const learn = document.createElement('p');
+                learn.style.fontSize = '0.84rem';
+                learn.textContent = (m.learning_recommendations || []).join(' • ') || 'Ready to apply!';
+                details.appendChild(learn);
+                card.appendChild(details);
+
+                gridEl.appendChild(card);
+            });
+        } catch (err) {
+            statusEl.textContent = 'Internship matching service is unreachable. Please try again.';
         } finally {
             btn.disabled = false;
         }
