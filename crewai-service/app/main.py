@@ -1,10 +1,17 @@
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile, status
 
 from app.config.settings import settings
 from app.schemas.career_schema import CandidateProfileRequest, CareerRecommendationResponse
 from app.schemas.internship_schema import CandidateMatchRequest, InternshipMatchResponse
 from app.schemas.learning_path_schema import LearningPathRequest, LearningPathResponse
+from app.schemas.resume_schema import (
+    ResumeAnalyzeRequest,
+    ResumeAnalyzeResponse,
+    ResumeExtractResponse,
+)
 from app.graphs.learning_path_graph import run_learning_path_workflow
+from app.services.ats_scoring_service import analyze_resume_ats
+from app.services.docling_extractor import extract_resume_from_pdf_bytes
 from app.services.internship_matcher import match_internships
 from app.services.internship_store import InternshipVectorStore
 from app.services.recommendation_service import generate_career_recommendations
@@ -115,3 +122,40 @@ def learning_path_generate(profile: LearningPathRequest) -> LearningPathResponse
         raise HTTPException(status_code=503, detail=str(exc))
     except Exception:
         raise HTTPException(status_code=502, detail="LangGraph learning path generation failed.")
+
+
+@app.post(
+    "/resume/extract",
+    response_model=ResumeExtractResponse,
+    dependencies=[Depends(verify_service_key)],
+)
+async def resume_extract(file: UploadFile = File(...)) -> ResumeExtractResponse:
+    filename = (file.filename or "").lower()
+    if not filename.endswith(".pdf"):
+        raise HTTPException(status_code=422, detail="Only PDF files are supported.")
+    try:
+        pdf_bytes = await file.read()
+        resume = extract_resume_from_pdf_bytes(pdf_bytes)
+        return ResumeExtractResponse(success=True, resume=resume)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception:
+        raise HTTPException(status_code=502, detail="Docling PDF extraction failed.")
+
+
+@app.post(
+    "/resume/analyze",
+    response_model=ResumeAnalyzeResponse,
+    dependencies=[Depends(verify_service_key)],
+)
+def resume_analyze(payload: ResumeAnalyzeRequest) -> ResumeAnalyzeResponse:
+    try:
+        return analyze_resume_ats(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception:
+        raise HTTPException(status_code=502, detail="Groq ATS analysis failed.")
