@@ -3,6 +3,8 @@ from fastapi import Depends, FastAPI, Header, HTTPException, status
 from app.config.settings import settings
 from app.schemas.career_schema import CandidateProfileRequest, CareerRecommendationResponse
 from app.schemas.internship_schema import CandidateMatchRequest, InternshipMatchResponse
+from app.schemas.learning_path_schema import LearningPathRequest, LearningPathResponse
+from app.graphs.learning_path_graph import run_learning_path_workflow
 from app.services.internship_matcher import match_internships
 from app.services.internship_store import InternshipVectorStore
 from app.services.recommendation_service import generate_career_recommendations
@@ -97,3 +99,19 @@ def internships_match(profile: CandidateMatchRequest) -> InternshipMatchResponse
         raise HTTPException(status_code=503, detail=str(exc))
     except Exception:
         raise HTTPException(status_code=502, detail="ChromaDB internship matching failed.")
+
+
+@app.post(
+    "/learning-path/generate",
+    response_model=LearningPathResponse,
+    dependencies=[Depends(verify_service_key)],
+)
+def learning_path_generate(profile: LearningPathRequest) -> LearningPathResponse:
+    try:
+        return run_learning_path_workflow(profile)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception:
+        raise HTTPException(status_code=502, detail="LangGraph learning path generation failed.")

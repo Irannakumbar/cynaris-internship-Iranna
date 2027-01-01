@@ -6,6 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>CIA Career — Skill Gap Analysis</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
     <style>
         :root {
             --plum: #5b2c6f;
@@ -159,6 +160,37 @@
         </div>
         <div id="internshipStatus" style="color: var(--muted); font-size: 0.9rem; margin-bottom: 0.6rem;"></div>
         <div id="internshipGrid" class="grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));"></div>
+    </div>
+
+    <div class="card" id="learningPathPanel">
+        <h2 style="margin-top: 0;">8-Week Learning Path Generator (LangGraph Workflow)</h2>
+        <div style="color: var(--muted); font-size: 0.88rem; margin-bottom: 0.8rem;">
+            Pipeline: AssessState &rarr; IdentifyGaps &rarr; BuildPlan &rarr; ValidatePlan &rarr; OutputPlan (Groq LLM per node).
+        </div>
+        <form id="learningPathForm" class="row" style="margin-bottom: 0.75rem;">
+            <input type="text" id="lpGoalInput" value="{{ $target_role }}" placeholder="Career goal (e.g. Full Stack Developer)" required>
+            <select id="lpExpSelect" style="padding: 0.65rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem;">
+                <option value="Beginner">Beginner</option>
+                <option value="Intermediate">Intermediate</option>
+                <option value="Advanced">Advanced</option>
+            </select>
+            <input type="number" id="lpHoursInput" value="2" min="0.5" max="12" step="0.5" style="max-width: 120px; padding: 0.65rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem;" title="Daily study hours">
+            <button type="submit" id="generateLpBtn">Generate 8-Week Roadmap</button>
+        </form>
+        <div id="lpStatus" style="color: var(--muted); font-size: 0.9rem; margin-bottom: 0.6rem;"></div>
+        <div id="lpProgressWrap" style="display:none; margin-bottom: 0.75rem;">
+            <div style="display:flex; justify-content:space-between; font-size:0.86rem; margin-bottom:0.25rem;">
+                <span>Roadmap Progress</span>
+                <span id="lpProgressText">0% (0/0 days)</span>
+            </div>
+            <div style="background:#efe5f6; border-radius:999px; height:10px; overflow:hidden;">
+                <div id="lpProgressBar" style="background:var(--plum); height:100%; width:0%;"></div>
+            </div>
+        </div>
+        <div id="lpGapsWrap" class="row" style="margin-bottom: 0.75rem;"></div>
+        <div id="lpMermaidContainer" style="display:none; background:#fcf9fe; border:1px solid var(--border); border-radius:8px; padding:0.75rem; overflow-x:auto; margin-bottom:0.85rem;"></div>
+        <pre id="lpMermaidFallback" style="display:none; background:#fcf9fe; border:1px solid var(--border); border-radius:8px; padding:0.75rem; overflow-x:auto; font-size:0.8rem; margin-bottom:0.85rem;"></pre>
+        <div id="lpWeeksContainer"></div>
     </div>
 </div>
 
@@ -416,6 +448,152 @@
             });
         } catch (err) {
             statusEl.textContent = 'Internship matching service is unreachable. Please try again.';
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    // W9D5: LangGraph 8-Week Learning Path Generator
+    if (window.mermaid) {
+        mermaid.initialize({ startOnLoad: false, theme: 'default' });
+    }
+    let activeLearningPathId = null;
+
+    function updateLpProgressUI(progress) {
+        const wrap = document.getElementById('lpProgressWrap');
+        const textEl = document.getElementById('lpProgressText');
+        const barEl = document.getElementById('lpProgressBar');
+        if (!progress) return;
+        wrap.style.display = 'block';
+        const pct = Math.min(100, Math.max(0, Number(progress.completion_percentage || 0)));
+        textEl.textContent = pct + '% (' + (progress.completed_count || 0) + '/' + (progress.total_days || 0) + ' days)';
+        barEl.style.width = pct + '%';
+    }
+
+    document.getElementById('learningPathForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('generateLpBtn');
+        const statusEl = document.getElementById('lpStatus');
+        const gapsWrap = document.getElementById('lpGapsWrap');
+        const mermaidBox = document.getElementById('lpMermaidContainer');
+        const mermaidFallback = document.getElementById('lpMermaidFallback');
+        const weeksBox = document.getElementById('lpWeeksContainer');
+
+        btn.disabled = true;
+        statusEl.textContent = 'Running LangGraph workflow (5 Groq LLM nodes)...';
+        gapsWrap.textContent = '';
+        weeksBox.textContent = '';
+        mermaidBox.style.display = 'none';
+        mermaidFallback.style.display = 'none';
+
+        try {
+            const res = await fetch('/candidate/cia/career/learning-path/generate', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({
+                    career_goal: document.getElementById('lpGoalInput').value.trim(),
+                    experience_level: document.getElementById('lpExpSelect').value,
+                    daily_hours: parseFloat(document.getElementById('lpHoursInput').value || '2'),
+                    current_skills: initialRadar.labels.map((name, i) => ({
+                        name,
+                        level: initialRadar.current[i] >= 80 ? 'Intermediate' : 'Beginner'
+                    }))
+                })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                statusEl.textContent = data.error || 'Could not generate learning roadmap right now.';
+                return;
+            }
+
+            const lp = data.learning_path;
+            activeLearningPathId = lp.id;
+            updateLpProgressUI(data.progress);
+            statusEl.textContent = 'Generated ' + lp.duration_weeks + '-week roadmap for "' + lp.career_goal + '".';
+
+            (lp.skill_gaps || []).forEach((gap) => {
+                const badge = document.createElement('span');
+                badge.className = 'badge';
+                const label = typeof gap === 'string' ? gap : (gap.skill + ' (' + (gap.priority || 'Medium') + ')');
+                badge.textContent = label;
+                gapsWrap.appendChild(badge);
+            });
+
+            if (lp.mermaid_timeline) {
+                mermaidFallback.textContent = lp.mermaid_timeline;
+                if (window.mermaid && typeof mermaid.render === 'function') {
+                    try {
+                        const renderResult = await mermaid.render('lpMermaidSvg_' + Date.now(), lp.mermaid_timeline);
+                        mermaidBox.innerHTML = renderResult.svg;
+                        mermaidBox.style.display = 'block';
+                    } catch (renderErr) {
+                        mermaidFallback.style.display = 'block';
+                    }
+                } else {
+                    mermaidFallback.style.display = 'block';
+                }
+            }
+
+            const completedSet = new Set(lp.completed_days || []);
+            (lp.weeks || []).forEach((wk) => {
+                const details = document.createElement('details');
+                details.style.cssText = 'border:1px solid var(--border); border-radius:8px; padding:0.65rem 0.85rem; margin-bottom:0.55rem; background:#fff;';
+                if (wk.week === 1) details.open = true;
+
+                const summary = document.createElement('summary');
+                summary.style.cssText = 'cursor:pointer; font-weight:600; color:var(--plum);';
+                summary.textContent = 'Week ' + wk.week + ': ' + (wk.title || '') + ' — ' + (wk.objective || '');
+                details.appendChild(summary);
+
+                const projectP = document.createElement('p');
+                projectP.style.cssText = 'font-size:0.86rem; margin:0.45rem 0;';
+                projectP.textContent = 'Mini-project: ' + (wk.project || 'N/A') + ' | Outcome: ' + (wk.expected_outcome || 'N/A');
+                details.appendChild(projectP);
+
+                (wk.days || []).forEach((day) => {
+                    const dayKey = 'W' + wk.week + 'D' + day.day;
+                    const row = document.createElement('label');
+                    row.style.cssText = 'display:flex; gap:0.5rem; align-items:flex-start; font-size:0.84rem; padding:0.3rem 0; border-top:1px dashed #eadcf2; cursor:pointer;';
+
+                    const cb = document.createElement('input');
+                    cb.type = 'checkbox';
+                    cb.checked = completedSet.has(dayKey);
+                    cb.addEventListener('change', async () => {
+                        if (!activeLearningPathId) return;
+                        try {
+                            const pRes = await fetch('/candidate/cia/career/learning-path/' + activeLearningPathId + '/progress', {
+                                method: 'PATCH',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Accept': 'application/json',
+                                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                                },
+                                body: JSON.stringify({ day_key: dayKey, completed: cb.checked })
+                            });
+                            const pData = await pRes.json();
+                            if (pRes.ok && pData.success) {
+                                updateLpProgressUI(pData.progress);
+                            }
+                        } catch (err) {
+                            cb.checked = !cb.checked;
+                        }
+                    });
+
+                    const textSpan = document.createElement('span');
+                    textSpan.textContent = dayKey + ' — ' + (day.topic || '') + ': ' + (day.coding_task || day.objective || '') + ' (' + (day.estimated_hours || 2) + 'h)';
+                    row.appendChild(cb);
+                    row.appendChild(textSpan);
+                    details.appendChild(row);
+                });
+
+                weeksBox.appendChild(details);
+            });
+        } catch (err) {
+            statusEl.textContent = 'Learning path service is unreachable. Please retry.';
         } finally {
             btn.disabled = false;
         }

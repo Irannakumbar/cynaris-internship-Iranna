@@ -181,3 +181,23 @@ Flow:
 - **20 Seed Roles:** `../crewai-service/data/internship_roles.json` (`ROLE001`–`ROLE020`, clearly marked sample demo companies).
 - **Endpoints:** `POST /api/internships/match` (auth), `GET /api/internships/roles`, `GET /api/internships/roles/{role_id}`, `POST /api/internships/seed` (admin), `GET /api/internships/health`.
 - **UI:** Ranked Top-5 cards with match progress bars, skill gaps, and learning paths in `resources/views/cia/career.blade.php`.
+
+## W9D5 — Learning Path Generator Using LangGraph Workflow (Module 4)
+```mermaid
+flowchart LR
+    A[AssessState] --> B[IdentifyGaps]
+    B --> C[BuildPlan]
+    C --> D[ValidatePlan]
+    D -->|invalid & retries <= 2| C
+    D -->|valid| E[OutputPlan]
+    D -->|retries exhausted| F[Failed 422/503]
+    E --> G[Mermaid Timeline + 8-Week Roadmap]
+```
+- **Python LangGraph Service:** `../crewai-service/app/graphs/learning_path_graph.py` (`POST /learning-path/generate`, `X-Service-Key` protected). Each of the 5 nodes performs its own Groq LLM call via `groq_client.py`.
+- **Laravel Endpoints (`auth:sanctum` & web session proxy):**
+  - `POST /api/cia/career/learning-path/generate`
+  - `GET /api/cia/career/learning-path/{id}`
+  - `GET /api/cia/career/learning-path/{id}/gaps`
+  - `GET /api/cia/career/learning-path/{id}/progress`
+  - `PATCH /api/cia/career/learning-path/{id}/progress`
+- **UI:** Interactive assessment form, skill gaps badges, rendered **Mermaid `timeline`** with safe `<pre>` fallback, expandable 8-week schedule, and live **Mark Day Complete** checkboxes in `resources/views/cia/career.blade.php`.
