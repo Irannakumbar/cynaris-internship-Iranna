@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\JobPostingController;
 use App\Http\Controllers\Api\CiaController;
 use App\Http\Controllers\Api\InternshipController;
 use App\Http\Controllers\Api\LearningPathController;
+use App\Http\Controllers\Api\ResumeController;
 
 // Public authentication routes
 Route::post('/register', [AuthController::class, 'register']);
@@ -49,5 +50,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/cia/career/learning-path/{id}/gaps', [LearningPathController::class, 'gaps'])->whereNumber('id');
     Route::get('/cia/career/learning-path/{id}/progress', [LearningPathController::class, 'progress'])->whereNumber('id');
     Route::patch('/cia/career/learning-path/{id}/progress', [LearningPathController::class, 'updateProgress'])->whereNumber('id');
+
+    // W10D1 Resume Intelligence (Docling + Groq ATS Scoring)
+    Route::post('/career/resume/upload', [ResumeController::class, 'upload']);
+    Route::post('/career/resume/analyze', [ResumeController::class, 'analyze']);
+    Route::get('/career/resume/history', [ResumeController::class, 'history']);
 
 });

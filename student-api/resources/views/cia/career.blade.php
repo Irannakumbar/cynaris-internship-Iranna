@@ -192,6 +192,45 @@
         <pre id="lpMermaidFallback" style="display:none; background:#fcf9fe; border:1px solid var(--border); border-radius:8px; padding:0.75rem; overflow-x:auto; font-size:0.8rem; margin-bottom:0.85rem;"></pre>
         <div id="lpWeeksContainer"></div>
     </div>
+
+    <div class="card" id="resumeIntelligencePanel">
+        <h2 style="margin-top: 0;">Resume Intelligence (Docling + Groq ATS Scoring)</h2>
+        <div style="color: var(--muted); font-size: 0.88rem; margin-bottom: 0.85rem;">
+            Upload your PDF resume, paste a target Job Description, and get 4 independent ATS scores plus truthful improvement suggestions.
+        </div>
+
+        <form id="resumeUploadForm" class="row" style="margin-bottom: 0.75rem;">
+            <input type="file" id="resumeFileInput" accept="application/pdf,.pdf" required style="flex:1;">
+            <button type="submit" id="resumeUploadBtn">Upload &amp; Extract PDF</button>
+        </form>
+        <div id="resumeUploadStatus" style="color: var(--muted); font-size: 0.9rem; margin-bottom: 0.85rem;"></div>
+
+        <form id="resumeAnalyzeForm" style="display:grid; gap:0.65rem; margin-bottom:0.75rem;">
+            <input type="text" id="resumeJobTitleInput" placeholder="Job Title (optional, e.g. Full Stack Developer)" style="padding:0.65rem 0.75rem; border:1px solid var(--border); border-radius:8px; font-size:0.95rem;">
+            <textarea id="resumeJdInput" rows="4" placeholder="Paste the full Job Description here (minimum 30 characters)..." required style="padding:0.65rem 0.75rem; border:1px solid var(--border); border-radius:8px; font-size:0.92rem; font-family:inherit;"></textarea>
+            <div>
+                <button type="submit" id="resumeAnalyzeBtn" disabled>Analyze Resume</button>
+            </div>
+        </form>
+        <div id="resumeAnalyzeStatus" style="color: var(--muted); font-size: 0.9rem; margin-bottom: 0.85rem;"></div>
+
+        <div id="atsDashboard" style="display:none;">
+            <div class="grid" style="margin-bottom: 0.85rem;">
+                <div class="card" style="margin-bottom:0; background:#fcf9fe;">
+                    <h2 style="margin-top:0;">Overall ATS Score</h2>
+                    <div class="score" id="atsOverallScore">0%</div>
+                    <div id="atsBars" style="display:grid; gap:0.5rem; margin-top:0.75rem;"></div>
+                </div>
+                <div class="card" style="margin-bottom:0; background:#fcf9fe;">
+                    <h2 style="margin-top:0;">Score Breakdown Chart</h2>
+                    <div style="max-height:220px;">
+                        <canvas id="atsBarChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div id="atsDetailsGrid" class="grid" style="grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));"></div>
+        </div>
+    </div>
 </div>
 
 <script>
@@ -594,6 +633,223 @@
             });
         } catch (err) {
             statusEl.textContent = 'Learning path service is unreachable. Please retry.';
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    // W10D1: Resume Intelligence (Docling + Groq ATS Scoring)
+    let activeResumeId = null;
+    let atsChartInstance = null;
+
+    function createPillSection(titleText, items) {
+        const box = document.createElement('div');
+        box.className = 'card';
+        box.style.marginBottom = '0';
+        const h = document.createElement('h2');
+        h.textContent = titleText;
+        box.appendChild(h);
+        const wrap = document.createElement('div');
+        wrap.className = 'row';
+        if (!items || items.length === 0) {
+            const empty = document.createElement('span');
+            empty.style.color = 'var(--muted)';
+            empty.style.fontSize = '0.86rem';
+            empty.textContent = 'None noted.';
+            wrap.appendChild(empty);
+        } else {
+            items.forEach((txt) => {
+                const badge = document.createElement('span');
+                badge.className = 'badge';
+                badge.textContent = txt;
+                wrap.appendChild(badge);
+            });
+        }
+        box.appendChild(wrap);
+        return box;
+    }
+
+    function createListSection(titleText, items) {
+        const box = document.createElement('div');
+        box.className = 'card';
+        box.style.marginBottom = '0';
+        const h = document.createElement('h2');
+        h.textContent = titleText;
+        box.appendChild(h);
+        const ul = document.createElement('ul');
+        ul.style.cssText = 'margin:0.35rem 0 0; padding-left:1.2rem; font-size:0.86rem;';
+        if (!items || items.length === 0) {
+            const li = document.createElement('li');
+            li.textContent = 'None noted.';
+            ul.appendChild(li);
+        } else {
+            items.forEach((txt) => {
+                const li = document.createElement('li');
+                li.textContent = txt;
+                ul.appendChild(li);
+            });
+        }
+        box.appendChild(ul);
+        return box;
+    }
+
+    document.getElementById('resumeUploadForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fileInput = document.getElementById('resumeFileInput');
+        const btn = document.getElementById('resumeUploadBtn');
+        const statusEl = document.getElementById('resumeUploadStatus');
+        const analyzeBtn = document.getElementById('resumeAnalyzeBtn');
+        const file = fileInput.files[0];
+
+        if (!file) {
+            statusEl.textContent = 'Please select a PDF resume file.';
+            return;
+        }
+        if (!file.name.toLowerCase().endsWith('.pdf')) {
+            statusEl.textContent = 'Only PDF files are supported.';
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('resume', file);
+        btn.disabled = true;
+        analyzeBtn.disabled = true;
+        statusEl.textContent = 'Uploading & extracting resume via Docling...';
+
+        try {
+            const res = await fetch('/candidate/cia/career/resume/upload', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: formData
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                statusEl.textContent = data.error || 'Resume upload or extraction failed.';
+                return;
+            }
+            activeResumeId = data.resume.id;
+            const skillCount = (data.resume.extracted_data && data.resume.extracted_data.skills) ? data.resume.extracted_data.skills.length : 0;
+            statusEl.textContent = 'Extracted "' + data.resume.original_filename + '" (' + skillCount + ' skills detected). Ready to analyze against a Job Description.';
+            analyzeBtn.disabled = false;
+        } catch (err) {
+            statusEl.textContent = 'Resume extraction service is unreachable. Please retry.';
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    document.getElementById('resumeAnalyzeForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('resumeAnalyzeBtn');
+        const statusEl = document.getElementById('resumeAnalyzeStatus');
+        const dashboard = document.getElementById('atsDashboard');
+        const barsEl = document.getElementById('atsBars');
+        const detailsGrid = document.getElementById('atsDetailsGrid');
+        const jd = document.getElementById('resumeJdInput').value.trim();
+
+        if (!activeResumeId) {
+            statusEl.textContent = 'Please upload and extract a PDF resume first.';
+            return;
+        }
+        if (jd.length < 30) {
+            statusEl.textContent = 'Job description must be at least 30 characters.';
+            return;
+        }
+
+        btn.disabled = true;
+        statusEl.textContent = 'Analyzing resume against Job Description with Groq ATS Engine...';
+        dashboard.style.display = 'none';
+        barsEl.textContent = '';
+        detailsGrid.textContent = '';
+
+        try {
+            const res = await fetch('/candidate/cia/career/resume/analyze', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({
+                    resume_id: activeResumeId,
+                    job_title: document.getElementById('resumeJobTitleInput').value.trim() || null,
+                    job_description: jd
+                })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                statusEl.textContent = data.error || 'ATS analysis failed. Please retry.';
+                return;
+            }
+
+            const a = data.analysis || {};
+            const s = a.scores || {};
+            statusEl.textContent = 'Completed ATS analysis. ' + (a.final_recommendation || '');
+            document.getElementById('atsOverallScore').textContent = (s.overall ?? 0) + '%';
+
+            const scoreItems = [
+                ['Keyword Match', s.keyword_match ?? 0],
+                ['Formatting', s.formatting ?? 0],
+                ['Experience', s.experience ?? 0],
+                ['Skills Match', s.skills_match ?? 0]
+            ];
+            scoreItems.forEach(([label, val]) => {
+                const row = document.createElement('div');
+                const meta = document.createElement('div');
+                meta.style.cssText = 'display:flex; justify-content:space-between; font-size:0.84rem; margin-bottom:0.2rem;';
+                meta.textContent = label + ' — ' + val + '%';
+                const track = document.createElement('div');
+                track.style.cssText = 'background:#efe5f6; border-radius:999px; height:8px; overflow:hidden;';
+                const fill = document.createElement('div');
+                fill.style.cssText = 'background:var(--plum); height:100%; width:' + Math.min(100, Math.max(0, Number(val))) + '%;';
+                track.appendChild(fill);
+                row.appendChild(meta);
+                row.appendChild(track);
+                barsEl.appendChild(row);
+            });
+
+            const chartCtx = document.getElementById('atsBarChart').getContext('2d');
+            if (atsChartInstance) atsChartInstance.destroy();
+            atsChartInstance = new Chart(chartCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Keyword', 'Formatting', 'Experience', 'Skills'],
+                    datasets: [{
+                        label: 'Score %',
+                        data: [s.keyword_match ?? 0, s.formatting ?? 0, s.experience ?? 0, s.skills_match ?? 0],
+                        backgroundColor: ['#5b2c6f', '#7d3c98', '#9b59b6', '#af7ac5']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: { y: { min: 0, max: 100 } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+
+            detailsGrid.appendChild(createPillSection('Matched Keywords', a.matched_keywords));
+            detailsGrid.appendChild(createPillSection('Missing Keywords', a.missing_keywords));
+            detailsGrid.appendChild(createPillSection('Matched Skills', a.matched_skills));
+            detailsGrid.appendChild(createPillSection('Missing Skills', a.missing_skills));
+            detailsGrid.appendChild(createListSection('Strengths', a.strengths));
+            detailsGrid.appendChild(createListSection('Weaknesses', a.weaknesses));
+            detailsGrid.appendChild(createListSection('Priority Improvements', a.priority_improvements));
+
+            const sec = a.section_suggestions || {};
+            const allSuggestions = []
+                .concat((sec.summary || []).map((t) => 'Summary: ' + t))
+                .concat((sec.skills || []).map((t) => 'Skills: ' + t))
+                .concat((sec.experience || []).map((t) => 'Experience: ' + t))
+                .concat((sec.projects || []).map((t) => 'Projects: ' + t))
+                .concat((sec.education || []).map((t) => 'Education: ' + t));
+            detailsGrid.appendChild(createListSection('Section Suggestions', allSuggestions));
+
+            dashboard.style.display = 'block';
+        } catch (err) {
+            statusEl.textContent = 'ATS scoring service is unreachable. Please retry.';
         } finally {
             btn.disabled = false;
         }

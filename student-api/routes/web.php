@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Api\CiaController;
 use App\Http\Controllers\Api\InternshipController;
 use App\Http\Controllers\Api\LearningPathController;
+use App\Http\Controllers\Api\ResumeController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -51,4 +52,7 @@ Route::middleware('auth')
         Route::get('/learning-path/{id}/gaps', [LearningPathController::class, 'gaps'])->whereNumber('id')->name('learning-path.gaps');
         Route::get('/learning-path/{id}/progress', [LearningPathController::class, 'progress'])->whereNumber('id')->name('learning-path.progress');
         Route::patch('/learning-path/{id}/progress', [LearningPathController::class, 'updateProgress'])->whereNumber('id')->name('learning-path.progress.update');
+        Route::post('/resume/upload', [ResumeController::class, 'upload'])->name('resume.upload');
+        Route::post('/resume/analyze', [ResumeController::class, 'analyze'])->name('resume.analyze');
+        Route::get('/resume/history', [ResumeController::class, 'history'])->name('resume.history');
     });

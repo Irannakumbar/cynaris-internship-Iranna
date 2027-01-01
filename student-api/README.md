@@ -201,3 +201,23 @@ flowchart LR
   - `GET /api/cia/career/learning-path/{id}/progress`
   - `PATCH /api/cia/career/learning-path/{id}/progress`
 - **UI:** Interactive assessment form, skill gaps badges, rendered **Mermaid `timeline`** with safe `<pre>` fallback, expandable 8-week schedule, and live **Mark Day Complete** checkboxes in `resources/views/cia/career.blade.php`.
+
+## W10D1 — Resume Intelligence Using Docling + Groq ATS Scoring (Module 5)
+```mermaid
+flowchart LR
+    A[PDF Upload] --> B[Docling Extractor]
+    B --> C[Structured Resume JSON]
+    C --> D[JD Validation]
+    D --> E[Groq ATS Evaluator]
+    E --> F[Backend Overall Score Calculation]
+    F --> G[ATS Dashboard UI]
+```
+- **Python Service (`../crewai-service/`):**
+  - `POST /resume/extract` — Validates PDF bytes (`%PDF-`, size limit) and extracts structured sections via **Docling**.
+  - `POST /resume/analyze` — Compares extracted resume vs Job Description via **Groq**, validates strict JSON with retry (`MAX_ATS_RETRIES = 2`), and computes `overall = round((keyword_match + formatting + experience + skills_match) / 4)` in backend code.
+- **Laravel Endpoints (`auth:sanctum` & web session proxy):**
+  - `POST /api/career/resume/upload`
+  - `POST /api/career/resume/analyze`
+  - `GET /api/career/resume/history`
+- **Env Variables:** `GROQ_API_KEY`, `CREWAI_SERVICE_URL`, `CREWAI_SERVICE_API_KEY`, `RESUME_MAX_FILE_SIZE`, `RESUME_STORAGE_PATH`.
+- **UI:** PDF upload, JD input, 4-score ATS progress bars, Chart.js bar chart, matched/missing keywords & skills, strengths/weaknesses, and truthful section-wise suggestions in `resources/views/cia/career.blade.php`.

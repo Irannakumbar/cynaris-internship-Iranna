@@ -47,4 +47,9 @@ return [
         'timeout' => (int) env('CREWAI_TIMEOUT_SECONDS', 45),
     ],
 
+    'resume' => [
+        'max_file_size' => (int) env('RESUME_MAX_FILE_SIZE', 5 * 1024 * 1024),
+        'storage_path' => (string) env('RESUME_STORAGE_PATH', 'resumes'),
+    ],
+
 ];
